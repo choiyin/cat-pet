@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小猫互动桌宠</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,sans-serif}
+body{background:#eee;display:flex;justify-content:center;align-items:center;height:100vh}
+.wrap{
+  width:358px;
+  height:545px;
+  background:#fff;
+  border-radius:24px;
+  position:relative;
+  overflow:hidden;
+  border:1px solid #e8e8e8;
+}
+/*状态条*/
+.status-bar{
+  position:absolute;
+  top:16px;
+  left:16px;
+  right:16px;
+  display:flex;
+  gap:12px;
+  z-index:10
+}
+.status-item{flex:1}
+.status-label{font-size:11px;color:#666;margin-bottom:4px}
+.status-bg{width:100%;height:8px;background:#eee;border-radius:99px;overflow:hidden}
+.status-fill{height:100%;border-radius:99px;transition:0.3s}
+.hunger-fill{background:#ffb347}
+.mood-fill{background:#ff7788}
+/*小猫容器，限制在框内*/
+#catBox{
+  position:absolute;
+  width:160px;height:160px;
+  left:50%;top:42%;
+  transform:translate(-50%,-50%);
+  cursor:grab;
+  user-select:none;
+  z-index:5
+}
+#catBox:active{cursor:grabbing}
+.cat-svg{width:100%;height:100%;transition:0.3s}
+/*气泡文字*/
+.tip-bubble{
+  position:absolute;
+  top:-28px;
+  left:50%;
+  transform:translateX(-50%) scale(0);
+  background:#fff;
+  padding:4px 8px;
+  border-radius:8px;
+  font-size:12px;color:#444;
+  box-shadow:0 2px 6px #00000020;
+  white-space:nowrap;
+  transition:0.2s;
+  pointer-events:none
+}
+.tip-bubble.show{transform:translateX(-50%) scale(1)}
+/*按钮区域*/
+.btn-group{
+  position:absolute;
+  bottom:20px;
+  left:16px;right:16px;
+  display:grid;
+  grid-template-columns: repeat(5,1fr);
+  gap:8px;
+  z-index:10
+}
+.act-btn{
+  padding:8px 4px;
+  border:none;
+  border-radius:12px;
+  background:#f7f7f7;
+  font-size:12px;
+  color:#333;
+  cursor:pointer;
+  transition:0.2s
+}
+.act-btn:hover{background:#ffe8d6}
+/*泡泡元素*/
+.bubble{
+  position:absolute;
+  border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#fff,#a6dfff);
+  border:1px solid #74c8ff;
+  pointer-events:none;
+  animation:floatBubble 1 linear forwards
+}
+@keyframes floatBubble{
+  0%{opacity:0}
+  10%{opacity:1}
+  90%{opacity:1}
+  100%{opacity:0}
+}
+/*零食*/
+.snack{
+  position:absolute;
+  width:28px;height:28px;
+  pointer-events:none;
+  font-size:24px;
+}
+/*睡觉zzz*/
+.zzz{
+  position:absolute;
+  top:-30px;
+  right:0;
+  font-size:20px;
+  animation:zz 1.2s ease-in-out infinite;
+  opacity:0
+}
+.zzz.show{opacity:1}
+@keyframes zz{
+  0%{transform:translateY(0)}
+  100%{transform:translateY(-14px)}
+}
+/*特效爱心*/
+.heart{
+  position:absolute;
+  font-size:20px;
+  pointer-events:none;
+  animation:heartUp 0.8s forwards
+}
+@keyframes heartUp{
+  0%{opacity:1;transform:translateY(0)scale(0.8)}
+  100%{opacity:0;transform:translateY(-60px)}
+}
+/*游戏遮罩提示*/
+.game-tip{
+  position:absolute;
+  top:80px;
+  left:50%;
+  transform:translateX(-50%);
+  font-size:13px;color:#777;
+  display:none
+}
+.game-tip.on{display:block}
+</style>
+</head>
+<body>
+<div class="wrap" id="stage">
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-label">🍖饥饿</div>
+      <div class="status-bg"><div class="status-fill hunger-fill" id="hungerBar" style="width:80%"></div></div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">❤️心情</div>
+      <div class="status-bg"><div class="status-fill mood-fill" id="moodBar" style="width:70%"></div></div>
+    </div>
+  </div>
+
+  <div id="catBox">
+    <svg class="cat-svg" id="catSvg" viewBox="0 0 120 120">
+      <g id="catMain">
+        <path id="tail" d="M92 72 Q114 60 108 40" stroke="#ffb347" stroke-width="11" fill="none" stroke-linecap="round"/>
+        <ellipse cx="58" cy="80" rx="34" ry="22" fill="#ffb347"/>
+        <ellipse cx="58" cy="84" rx="20" ry="14" fill="#fff7e0"/>
+        <ellipse cx="78" cy="94" rx="9" ry="6" fill="#ffb347"/>
+        <ellipse cx="40" cy="94" rx="9" ry="6" fill="#ffb347"/>
+        <circle cx="58" cy="50" r="26" fill="#ffb347"/>
+        <ellipse cx="58" cy="56" rx="16" ry="12" fill="#fff7e0"/>
+        <path d="M38 36 L30 16 L50 28 Z" fill="#ffb347"/>
+        <path d="M78 36 L86 16 L66 28 Z" fill="#ffb347"/>
+        <path d="M36 30 L33 20 L44 28 Z" fill="#ff7a1a"/>
+        <path d="M82 30 L85 20 L74 28 Z" fill="#ff7a1a"/>
+        <ellipse id="eyeL" cx="48" cy="48" rx="4" ry="5" fill="#222"/>
+        <ellipse id="eyeR" cx="68" cy="48" rx="4" ry="5" fill="#222"/>
+        <circle cx="49" cy="46" r="1.6" fill="#fff"/>
+        <circle cx="69" cy="46" r="1.6" fill="#fff"/>
+        <path d="M55 56 L61 56 L58 60 Z" fill="#ff7a1a"/>
+        <path d="M58 60 Q54 64 51 62" stroke="#663311" stroke-width="1.4" fill="none"/>
+        <path d="M58 60 Q62 64 65 62" stroke="#663311" stroke-width="1.4" fill="none"/>
+        <path d="M30 54 L42 56" stroke="#663311" stroke-width="1"/>
+        <path d="M30 60 L42 60" stroke="#663311" stroke-width="1"/>
+        <path d="M86 54 L74 56" stroke="#663311" stroke-width="1"/>
+        <path d="M86 60 L74 60" stroke="#663311" stroke-width="1"/>
+      </g>
+    </svg>
+    <div class="tip-bubble" id="tipBubble">喵</div>
+    <div class="zzz" id="zzz">💤</div>
+  </div>
+  <div class="game-tip" id="gameTip">跟随鼠标戳泡泡！</div>
+  <div class="btn-group">
+    <button class="act-btn" data-act="feed">喂食</button>
+    <button class="act-btn" data-act="water">喝水</button>
+    <button class="act-btn" data-act="sleep">睡觉</button>
+    <button class="act-btn" data-act="bubbleGame">戳泡泡</button>
+    <button class="act-btn" data-act="snackGame">接零食</button>
+  </div>
+</div>
+
+<script>
+const stage = document.getElementById("stage");
+const catBox = document.getElementById("catBox");
+const catSvg = document.getElementById("catSvg");
+const tipBubble = document.getElementById("tipBubble");
+const zzz = document.getElementById("zzz");
+const gameTip = document.getElementById("gameTip");
+const hungerBar = document.getElementById("hungerBar");
+const moodBar = document.getElementById("moodBar");
+
+let hunger = 80;
+let mood = 70;
+let catScale = 1;
+let isSleep = false;
+let gameMode = null; // null / bubble / snack
+let catX = 179 - 80;
+let catY = 228 - 80;
+let drag = false;
+let dragOffX=0,dragOffY=0;
+
+function updateStatusUI(){
+  hungerBar.style.width = hunger + "%";
+  moodBar.style.width = mood + "%";
+  // 萎靡判定
+  if(hunger <25 || mood <25){
+    catSvg.style.filter = "grayscale(40%) brightness(0.9)";
+    showTip("好饿，没力气了…")
+  }else{
+    catSvg.style.filter = "grayscale(0)";
+  }
+  catSvg.style.transform = `scale(${catScale})`
+}
+function showTip(text){
+  tipBubble.innerText = text;
+  tipBubble.classList.add("show");
+  clearTimeout(showTip.t);
+  showTip.t = setTimeout(()=>tipBubble.classList.remove("show"),1400)
+}
+function spawnHeart(x,y){
+  const h = document.createElement("div");
+  h.className="heart";h.innerText="❤️";
+  h.style.left=x+"px";h.style.top=y+"px";
+  stage.appendChild(h);
+  setTimeout(()=>h.remove(),800)
+}
+//拖动
+catBox.onmousedown=(e)=>{
+  if(isSleep||gameMode) return;
+  drag=true;
+  const r = stage.getBoundingClientRect();
+  dragOffX = e.clientX - r.left - catX;
+  dragOffY = e.clientY - r.top - catY;
+}
+window.onmousemove=(e)=>{
+  const r = stage.getBoundingClientRect();
+  const mx = e.clientX - r.left;
+  const my = e.clientY - r.top;
+  if(drag){
+    catX = mx - dragOffX;
+    catY = my - dragOffY;
+    limitCatPos();
+    catBox.style.left = catX+"px";
+    catBox.style.top = catY+"px";
+  }
+  if(gameMode==="bubble"){
+    catX = mx - 80;
+    limitCatPos();
+    catBox.style.left = catX+"px";
+  }
+  if(gameMode==="snack"){
+    catX = mx - 80;
+    limitCatPos();
+    catBox.style.left = catX+"px";
+  }
+}
+window.onmouseup=()=>drag=false;
+function limitCatPos(){
+  catX = Math.max(0,Math.min(358-160,catX));
+  catY = Math.max(40,Math.min(420,catY));
+}
+//按钮事件
+document.querySelectorAll(".act-btn").forEach(btn=>{
+  btn.onclick=()=>{
+    const act = btn.dataset.act;
+    if(isSleep && act!=='sleep') return showTip("小猫在睡觉");
+    switch(act){
+      case "feed":
+        hunger = Math.min(100,hunger+18);
+        catScale = Math.min(1.3, catScale+0.04);
+        mood = Math.min(100,mood+6);
+        showTip("好好吃😋");
+        spawnHeart(catX+80,catY+60);
+        break;
+      case "water":
+        hunger = Math.min(100,hunger+12);
+        mood = Math.min(100,mood+8);
+        showTip("喝水水💧");
+        spawnHeart(catX+80,catY+60);
+        break;
+      case "sleep":
+        if(isSleep){
+          isSleep=false;zzz.classList.remove("show");showTip("醒啦！");
+        }else{
+          isSleep=true;zzz.classList.add("show");showTip("呼呼大睡");
+          setTimeout(()=>{
+            isSleep=false;zzz.classList.remove("show");
+            mood = Math.min(100,mood+22);
+            hunger = Math.max(0,hunger-8);
+            updateStatusUI();
+            showTip("休息好了！")
+          },6000)
+        }
+        break;
+      case "bubbleGame":
+        startGame("bubble");
+        break;
+      case "snackGame":
+        startGame("snack");
+        break;
+    }
+    updateStatusUI()
+  }
+})
+function startGame(type){
+  gameMode = type;
+  gameTip.classList.add("on");
+  if(type==="bubble") gameTip.innerText="移动鼠标戳泡泡！碰到泡泡加分";
+  if(type==="snack") gameTip.innerText="左右移动接零食！";
+  const loop = setInterval(()=>{
+    if(gameMode!==type){
+      clearInterval(loop);gameTip.classList.remove("on");return;
+    }
+    if(type==="bubble") spawnBubble();
+    if(type==="snack") spawnSnack();
+  },900)
+}
+function spawnBubble(){
+  const b = document.createElement("div");
+  b.className="bubble";
+  const size = 24 + Math.random()*24;
+  b.style.width = size+"px";b.style.height=size+"px";
+  const side = Math.floor(Math.random()*4);
+  let sx,sy;
+  if(side===0){sx=Math.random()*358;sy=-30}
+  else if(side===1){sx=370;sy=Math.random()*420}
+  else if(side===2){sx=Math.random()*358;sy=560}
+  else{sx=-30;sy=Math.random()*420}
+  b.style.left = sx+"px";b.style.top = sy+"px";
+  stage.appendChild(b);
+  //碰撞检测
+  const check = setInterval(()=>{
+    const br = b.getBoundingClientRect();
+    const cr = catBox.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    if(
+      br.left < cr.right-sr.left && br.right>cr.left-sr.left
+      && br.top < cr.bottom-sr.top && br.bottom>cr.top-sr.top
+    ){
+      mood = Math.min(100,mood+5);
+      updateStatusUI();
+      spawnHeart(br.left-sr.left, br.top-sr.top);
+      b.remove();clearInterval(check)
+    }
+  },40)
+  setTimeout(()=>{b.remove();clearInterval(check)},4500)
+}
+function spawnSnack(){
+  const s = document.createElement("div");
+  s.className="snack";s.innerText="🍪";
+  s.style.left = (Math.random()*300+20)+"px";
+  s.style.top = "-30px";
+  stage.appendChild(s);
+  let y = -30;
+  const fall = setInterval(()=>{
+    y +=3;
+    s.style.top = y+"px";
+    const sr = stage.getBoundingClientRect();
+    const cr = catBox.getBoundingClientRect();
+    const br = s.getBoundingClientRect();
+    if(
+      br.left < cr.right-sr.left && br.right>cr.left-sr.left
+      && br.top < cr.bottom-sr.top && br.bottom>cr.top-sr.top
+    ){
+      mood = Math.min(100,mood+6);
+      hunger = Math.min(100,hunger+4);
+      updateStatusUI();
+      spawnHeart(br.left-sr.left, br.top-sr.top);
+      s.remove();clearInterval(fall);return
+    }
+    if(y>500){s.remove();clearInterval(fall)}
+  },30)
+}
+//自然缓慢消耗
+setInterval(()=>{
+  if(isSleep) return;
+  hunger = Math.max(0, hunger - 0.25);
+  if(hunger<15) mood = Math.max(0, mood - 0.4);
+  updateStatusUI()
+},2000)
+updateStatusUI();
+</script>
+</body>
+</html>
